@@ -6,7 +6,7 @@
 void ADC_init(void)
 {
     // definindo a tensão de referência 5V
-    ADMUX = (1 << REFS0);
+    ADMUX = (1 << REFS0) | (1 << REFS1);
     /*Habilitando o ADC para o registrador A
     Definindo o preescaler como 128 com ADPS2, ADPS1 e ADPS0*/
     ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);

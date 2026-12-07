@@ -13,6 +13,6 @@ void PWM_init(void);
  * @param vel a velocidade do motor (0-255)
  * @param reg_ocr ponteiro para a porta do motor (OCR..)
  */
-void motor_vel(uint8_t vel, volatile uint16_t *reg_ocr);
+void motor_vel(uint8_t vel, volatile uint8_t *reg_ocr);
 
 #endif

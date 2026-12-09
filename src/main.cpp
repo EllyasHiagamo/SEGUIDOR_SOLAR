@@ -5,9 +5,6 @@
 #include <Arduino.h>
 
 #define TRUE 1
-
-#define bit(n) (1 << n)
-
 int main()
 {
     DDRD = 0xFF;
@@ -25,7 +22,7 @@ int main()
 
     while (TRUE)
     {
-        uint8_t vel = (uint8_t)(ADC_read(PC0));
+        uint8_t vel = ADC_read(PC0);
         motor_vel(vel, &OCR0A);
         motor_vel(vel, &OCR0B);
         Serial.println(vel);

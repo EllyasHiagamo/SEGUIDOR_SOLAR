@@ -26,41 +26,55 @@ void timer1_init()
     TCNT1 = 0;
 }
 
-int16_t compute_pid(int16_t error, float dt)
+// int16_t compute_pid(int16_t error, float dt)
+// {
+//     static float integral = 0.0f;
+//     static int16_t prev_error = 0;
+
+//     // Proporcional
+//     float P = KP * (float)error;
+
+//     // Integral com proteção anti-windup
+//     float I = 0.0f;
+//     if (KI > 0.0f)
+//     {
+//         integral += (float)error * dt;
+//         float max_int = PID_MAX / KI;
+//         float min_int = PID_MIN / KI;
+//         if (integral > max_int)
+//             integral = max_int;
+//         else if (integral < min_int)
+//             integral = min_int;
+//         I = KI * integral;
+//     }
+
+//     // Derivativo
+//     float derivative = (float)(error - prev_error) / dt;
+//     float D = KD * derivative;
+//     prev_error = error;
+
+//     // Soma e limita entre -127 e +127
+//     float output = P + I + D;
+//     if (output > PID_MAX)
+//         output = PID_MAX;
+//     else if (output < PID_MIN)
+//         output = PID_MIN;
+
+//     return (int16_t)output;
+// }
+
+void set_PWM(uint8_t pwm_val, volatile uint8_t *pwm_reg, volatile uint8_t *pwm_reg_inv)
 {
-    static float integral = 0.0f;
-    static int16_t prev_error = 0;
+    motor_vel(pwm_val, pwm_reg);
+    motor_vel(pwm_val, pwm_reg_inv);
+}
 
-    // Proporcional
-    float P = KP * (float)error;
-
-    // Integral com proteção anti-windup
-    float I = 0.0f;
-    if (KI > 0.0f)
-    {
-        integral += (float)error * dt;
-        float max_int = PID_MAX / KI;
-        float min_int = PID_MIN / KI;
-        if (integral > max_int)
-            integral = max_int;
-        else if (integral < min_int)
-            integral = min_int;
-        I = KI * integral;
-    }
-
-    // Derivativo
-    float derivative = (float)(error - prev_error) / dt;
-    float D = KD * derivative;
-    prev_error = error;
-
-    // Soma e limita entre -127 e +127
-    float output = P + I + D;
-    if (output > PID_MAX)
-        output = PID_MAX;
-    else if (output < PID_MIN)
-        output = PID_MIN;
-
-    return (int16_t)output;
+void serial_print(uint16_t error_vertical, uint8_t pwm_val_vertical)
+{
+    Serial.print("Err_vertical: ");
+    Serial.print(error_vertical);
+    Serial.print(" | PWM_vertical: ");
+    Serial.println(pwm_val_vertical);
 }
 
 int main()
@@ -83,17 +97,24 @@ int main()
     uint8_t ldr_bottom = 0;
     uint8_t ldr_side = 0;
     int16_t error_vertical = 0;
+    int16_t error_horizontal = 0;
     uint16_t last_ticks = TCNT1;
     uint16_t print_counter = 0;
-    int16_t pid_out = 0;
+    int16_t pid_out_vertical = 0;
+    int16_t pid_out_horizontal = 0;
+
+    PID pid_Vertical(KP, KI, KD, PID_MIN, PID_MAX);
+    PID pid_Horizontal(KP, KI, KD, PID_MIN, PID_MAX);
 
     while (1)
     {
         // Leitura dos sensores
         ldr_top = ADC_read(PC0);
         ldr_bottom = ADC_read(PC1);
+        ldr_side = ADC_read(PC2);
 
         error_vertical = (int16_t)ldr_top - (int16_t)ldr_bottom;
+        error_horizontal = (error_vertical / 2) - (int16_t)ldr_side;
 
         // Contagem de tempo (dt)
         uint16_t current_ticks = TCNT1;
@@ -101,25 +122,29 @@ int main()
         last_ticks = current_ticks;
         float dt = (float)delta_ticks * TICK_SEC;
 
-        pid_out = 0;
+        pid_out_vertical = 0;
+        pid_out_horizontal = 0;
 
-        if (dt > 0.0f && (error_vertical > TRESHOLD || error_vertical < -TRESHOLD))
+        if (dt > 0.0f)
         {
-            pid_out = compute_pid(error_vertical, dt);
+            if ((error_vertical > TRESHOLD || error_vertical < -TRESHOLD))
+                pid_out_vertical = pid_Vertical.compute(error_vertical, dt);
+
+            if ((error_horizontal > TRESHOLD || error_horizontal < -TRESHOLD))
+                pid_out_horizontal = pid_Horizontal.compute(error_horizontal, dt);
         }
 
         // Faz o desolcamento para que o pwm fique entre 0 e 255
-        uint8_t pwm_val = (uint8_t)(PWM_NEUTRAL + pid_out);
-        motor_vel(pwm_val, &OCR0A);
-        motor_vel(pwm_val, &OCR0B);
+        uint8_t pwm_val_vertical = (uint8_t)(PWM_NEUTRAL + pid_out_vertical);
+        set_PWM(pwm_val_vertical, &OCR0A, &OCR0B);
+        uint8_t pwm_val_horizontal = (uint8_t)(PWM_NEUTRAL + pid_out_vertical);
+        // DEFINIR AS PORTAS PWM PARA O MOTOR HORIZONTAL
+        // set_PWM(pwm_val_horizontal, &OCR0A, &OCR0B);
 
         if (++print_counter >= 200)
         {
             print_counter = 0;
-            Serial.print("Err: ");
-            Serial.print(error_vertical);
-            Serial.print(" | PWM: ");
-            Serial.println(pwm_val);
+            serial_print(error_vertical, pwm_val_vertical);
         }
     }
 }

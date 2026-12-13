@@ -69,17 +69,22 @@ void set_PWM(uint8_t pwm_val, volatile uint8_t *pwm_reg, volatile uint8_t *pwm_r
     motor_vel(pwm_val, pwm_reg_inv);
 }
 
-void serial_print(uint16_t error_vertical, uint8_t pwm_val_vertical)
+void serial_print(uint16_t error_vertical, uint8_t pwm_val_vertical, uint16_t error_horizontal, uint8_t pwm_val_horizontal)
 {
     Serial.print("Err_vertical: ");
     Serial.print(error_vertical);
     Serial.print(" | PWM_vertical: ");
     Serial.println(pwm_val_vertical);
+    Serial.print("Err_horizontal: ");
+    Serial.print(error_horizontal);
+    Serial.print(" | PWM_horizontal: ");
+    Serial.println(pwm_val_horizontal);
 }
 
 int main()
 {
-    DDRD |= bit(PD6) | bit(PD5);
+    DDRD |= bit(PD6) | bit(PD5) | bit(PD3);
+    DDRB |= bit(PB3);
     DDRC = 0x00;
     PORTD = 0x00;
 
@@ -90,6 +95,8 @@ int main()
     // Garante que o motor comece parado
     motor_vel(PWM_NEUTRAL, &OCR0A);
     motor_vel(PWM_NEUTRAL, &OCR0B);
+    motor_vel(PWM_NEUTRAL, &OCR2A);
+    motor_vel(PWM_NEUTRAL, &OCR2B);
 
     Serial.begin(9600);
 
@@ -137,14 +144,13 @@ int main()
         // Faz o desolcamento para que o pwm fique entre 0 e 255
         uint8_t pwm_val_vertical = (uint8_t)(PWM_NEUTRAL + pid_out_vertical);
         set_PWM(pwm_val_vertical, &OCR0A, &OCR0B);
-        uint8_t pwm_val_horizontal = (uint8_t)(PWM_NEUTRAL + pid_out_vertical);
-        // DEFINIR AS PORTAS PWM PARA O MOTOR HORIZONTAL
-        // set_PWM(pwm_val_horizontal, &OCR0A, &OCR0B);
+        uint8_t pwm_val_horizontal = (uint8_t)(PWM_NEUTRAL + pid_out_horizontal);
+        set_PWM(pwm_val_horizontal, &OCR2A, &OCR2B);
 
         if (++print_counter >= 200)
         {
             print_counter = 0;
-            serial_print(error_vertical, pwm_val_vertical);
+            serial_print(error_vertical, pwm_val_vertical, error_horizontal, pwm_val_horizontal);
         }
     }
 }

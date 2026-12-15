@@ -1,6 +1,7 @@
 #include "LCD.h"
 #include "I2C.h"
 #include <util/delay.h>
+#include <Arduino.h>
 
 #define bit(n) (1 << (n))
 

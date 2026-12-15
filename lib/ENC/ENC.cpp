@@ -1,5 +1,6 @@
 #include "ENC.h"
 #include <avr/interrupt.h>
+#include <Arduino.h>
 
 static volatile uint8_t lastEncoded = 0;
 static volatile int32_t encoderValue = 0;
@@ -60,4 +61,5 @@ ISR(PCINT2_vect)
         encoderValue--;
     }
     lastEncoded = encoded;
+    Serial.println(encoderValue);
 }

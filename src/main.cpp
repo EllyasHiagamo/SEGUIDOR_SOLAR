@@ -1,7 +1,7 @@
 #include <avr/io.h>
 #include <util/delay.h>
 #include <avr/interrupt.h>
-#include <Arduino.h>
+//#include <Arduino.h>
 
 #include <ADC.h>
 #include <PWM.h>
@@ -9,6 +9,9 @@
 #include <I2C.h>
 #include <LCD.h>
 #include <ENC.h>
+#include <UART.h>
+
+#define bit(n) (1 << (n))
 
 #define OFFSET_V 70
 #define OFFSET_H 70
@@ -101,6 +104,7 @@ void set_PWM(uint8_t pwm_val, volatile uint8_t *pwm_reg, volatile uint8_t *pwm_r
     motor_vel(pwm_val, pwm_reg_inv);
 }
 
+/* NÃO USAMOS MAIS Arduino.h
 void serial_print(int16_t error_vertical, uint8_t pwm_val_vertical, int16_t error_horizontal, uint8_t pwm_val_horizontal)
 {
     // Serial.print("Err_vertical: ");
@@ -111,6 +115,33 @@ void serial_print(int16_t error_vertical, uint8_t pwm_val_vertical, int16_t erro
     Serial.print(error_horizontal);
     Serial.print(" | PWM_horizontal: ");
     Serial.println(pwm_val_horizontal);
+}
+*/
+
+void enviar_telemetria_uart(int16_t ev, int16_t eh, uint8_t top, uint8_t bot, uint8_t side)
+{
+    UART_send_str("T:");
+    UART_send_int16(ev);
+    UART_send_char(',');
+    UART_send_int16(eh);
+    UART_send_char(',');
+    UART_send_int16(top);
+    UART_send_char(',');
+    UART_send_int16(bot);
+    UART_send_char(',');
+    UART_send_int16(side);
+    UART_send_char('\n');
+}
+
+void enviar_pid_uart(float kp, float ki, float kd)
+{
+    UART_send_str("P:");
+    UART_send_float2(kp);
+    UART_send_char(',');
+    UART_send_float2(ki);
+    UART_send_char(',');
+    UART_send_float2(kd);
+    UART_send_char('\n');
 }
 
 int main()
@@ -132,7 +163,8 @@ int main()
     motor_vel(PWM_NEUTRAL, &OCR2A);
     motor_vel(PWM_NEUTRAL, &OCR2B);
 
-    Serial.begin(9600);
+    //Serial.begin(9600); //SUBSTITUIDO POR UART
+    UART_init();
 
     uint8_t ldr_top = 0;
     uint8_t ldr_bottom = 0;
@@ -140,7 +172,6 @@ int main()
     int16_t error_vertical = 0;
     int16_t error_horizontal = 0;
     uint16_t last_ticks = TCNT1;
-    uint16_t print_counter = 0;
     int16_t pid_out_vertical = 0;
     int16_t pid_out_horizontal = 0;
 
@@ -164,8 +195,10 @@ int main()
     uint32_t system_ms = 0;
     uint32_t ultimo_refresh_lcd_ms = 0;
     uint32_t ultimo_toggle_erro_ms = 0;
+    uint32_t ultimo_envio_uart_ms = 0;
 
     atualizar_lcd_pid(kp, ki, kd, paramSelecionado, modoEdicao, 0, 0, false);
+    enviar_pid_uart(kp, ki, kd);
 
     while (1)
     {
@@ -235,6 +268,7 @@ int main()
 
                 pid_Vertical.setGains(kp, ki, kd);
                 pid_Horizontal.setGains(kp, ki, kd);
+                enviar_pid_uart(kp, ki, kd);
             }
 
             precisaAtualizarLCD = true;
@@ -258,15 +292,10 @@ int main()
         uint8_t pwm_val_horizontal = (uint8_t)(PWM_NEUTRAL + pid_out_horizontal);
         set_PWM(pwm_val_horizontal, &OCR2A, &OCR2B);
 
-        if (++print_counter >= 200)
+        if (system_ms - ultimo_envio_uart_ms >= 1000U)
         {
-            print_counter = 0;
-            Serial.print(ldr_top);
-            Serial.print("         ");
-            Serial.print(ldr_bottom);
-            Serial.print("         ");
-            Serial.println(ldr_side);
-            // serial_print(error_vertical, pwm_val_vertical, error_horizontal, pwm_val_horizontal);
+            ultimo_envio_uart_ms = system_ms;
+            enviar_telemetria_uart(error_vertical, error_horizontal, ldr_top, ldr_bottom, ldr_side);
         }
 
         // Atualização periódica do erro no display LCD (sem bloquear o PID)

@@ -152,6 +152,9 @@ int main()
     DDRC = 0x00;
     PORTD = 0x00;
 
+    DDRB &= ~bit(PB0);   // entrada
+    PORTB |= bit(PB0);   // pull-up interno (chave ligada ao GND)
+
     PWM_init();
     ADC_init();
     timer1_init();
